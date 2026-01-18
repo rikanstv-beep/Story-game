@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Visual Novel</title>
+
+<style>
+html,body{margin:0;height:100%;background:black;color:white;font-family:sans-serif;overflow:hidden}
+#game{position:relative;width:100%;height:100%}
+#img{width:100%;height:100%;object-fit:cover;transition:opacity .6s}
+.fade{opacity:0}
+#ui{position:absolute;bottom:0;width:100%;background:rgba(0,0,0,.75);padding:12px}
+#name{display:none;padding:4px 10px;font-weight:bold;margin-bottom:6px}
+#text{min-height:90px;line-height:1.4}
+#choices button{display:block;width:100%;margin-top:6px;padding:10px;font-size:15px}
+.locked{opacity:.4}
+#topbar{position:absolute;top:5px;right:5px;z-index:5}
+#backlog{position:absolute;top:0;left:0;width:100%;height:100%;background:black;display:none;overflow:auto;padding:20px}
+#backlog p{border-bottom:1px solid #333;padding-bottom:6px}
+.gallery img{width:30%;margin:5px;border:2px solid #333}
+.unlocked{border-color:#6fff9a}
+</style>
+</head>
+
+<body>
+<div id="game">
+<img id="img">
+<div id="topbar">
+  <button onclick="openBacklog()">📜</button>
+  <button onclick="toggleFullscreen()">⛶</button>
+</div>
+<div id="ui">
+  <div id="name"></div>
+  <div id="text"></div>
+  <div id="choices"></div>
+</div>
+</div>
+
+<div id="backlog" onclick="closeBacklog()"></div>
+<audio id="bgm" loop></audio>
+
+<script>
+/* ================= SAVE ================= */
+let save=JSON.parse(localStorage.getItem("vnSave"))||{
+  endings:{lG:false,lB:false,iG:false,iB:false,nG:false,nB:false},
+  gallery:{l:false,i:false,n:false}
+};
+function saveGame(){localStorage.setItem("vnSave",JSON.stringify(save));}
+
+/* ================= STATE ================= */
+let affection={luna:0,iris:0,noor:0};
+let backlog=[];
+
+/* ================= CHARACTERS ================= */
+const Luna={name:"Luna",color:"#ff6fae",bgm:"luna.mp3"};
+const Iris={name:"Iris",color:"#6fa8ff",bgm:"iris.mp3"};
+const Noor={name:"Noor",color:"#6fff9a",bgm:"noor.mp3"};
+
+/* ================= CORE ================= */
+function playMusic(src){
+  const b=document.getElementById("bgm");
+  if(!b.src.includes(src)){b.src=src;b.volume=.4;b.play();}
+}
+function scene(img,speaker,text,buttons){
+  const im=document.getElementById("img");
+  im.classList.add("fade");
+  setTimeout(()=>{im.src=img;im.classList.remove("fade")},300);
+  const n=document.getElementById("name");
+  if(speaker){
+    n.style.display="inline-block";
+    n.innerText=speaker.name;
+    n.style.background=speaker.color;
+    playMusic(speaker.bgm);
+  }else n.style.display="none";
+  document.getElementById("text").innerHTML=text;
+  document.getElementById("choices").innerHTML=buttons||"";
+  backlog.push((speaker?speaker.name+": ":"")+text);
+}
+
+/* ================= UI ================= */
+function openBacklog(){
+  document.getElementById("backlog").innerHTML=
+    backlog.map(t=>`<p>${t}</p>`).join("");
+  document.getElementById("backlog").style.display="block";
+}
+function closeBacklog(){document.getElementById("backlog").style.display="none";}
+function toggleFullscreen(){
+  if(!document.fullscreenElement)document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+
+/* ================= JEALOUSY ================= */
+function jealousy(active){
+  ["luna","iris","noor"].forEach(g=>{if(g!==active)affection[g]--});
+}
+
+/* ================= CHECK ================= */
+function trueUnlocked(){return Object.values(save.endings).every(v=>v);}
+
+/* ================= MENU ================= */
+function start(){
+  scene("menu.jpg",null,"Main Menu",`
+    <button onclick="luna1()">Luna</button>
+    <button onclick="iris1()">Iris</button>
+    <button onclick="noor1()">Noor</button>
+    <button onclick="gallery()">Gallery</button>
+    ${trueUnlocked()?`<button onclick="trueEnd()">🌟 True Ending</button>`
+    :`<button class="locked" disabled>🌟 True Ending</button>`}
+  `);
+}
+
+/* ================= GALLERY ================= */
+function gallery(){
+  scene("gallery.jpg",null,`
+  <div class="gallery">
+    <img src="luna_cg.jpg" class="${save.gallery.l?'unlocked':''}">
+    <img src="iris_cg.jpg" class="${save.gallery.i?'unlocked':''}">
+    <img src="noor_cg.jpg" class="${save.gallery.n?'unlocked':''}">
+  </div>
+  `,`<button onclick="start()">Back</button>`);
+}
+
+/* =====================================================
+   ❄️ IRIS ROUTE — 10+ SCENES
+===================================================== */
+
+function iris1(){
+  affection.iris++; jealousy("iris");
+  scene("iris1.jpg",Iris,"“Don’t follow me.”",`<button onclick="iris2()">Follow anyway</button>`);
+}
+function iris2(){
+  scene("iris2.jpg",Iris,"“You’re persistent.”",`<button onclick="iris3()">Stay calm</button>`);
+}
+function iris3(){
+  affection.iris++;
+  scene("iris3.jpg",Iris,"She studies you in silence.",`<button onclick="iris4()">Wait</button>`);
+}
+function iris4(){
+  scene("iris4.jpg",Iris,"“People usually disappoint me.”",`
+    <button onclick="iris5()">“I won’t.”</button>
+    <button onclick="irisBad()">Stay silent</button>
+  `);
+}
+function iris5(){
+  affection.iris++;
+  scene("iris5.jpg",Iris,"Her expression softens.",`<button onclick="iris6()">Continue</button>`);
+}
+function iris6(){
+  scene("iris6.jpg",Iris,"“…Why do you care?”",`<button onclick="iris7()">Be honest</button>`);
+}
+function iris7(){
+  affection.iris++;
+  scene("iris7.jpg",Iris,"She exhales slowly.",`<button onclick="iris8()">Stay</button>`);
+}
+function iris8(){
+  scene("iris8.jpg",Iris,"“I hate feeling weak.”",`
+    <button onclick="irisGood()">Hold her hand</button>
+    <button onclick="irisBad()">Pull away</button>
+  `);
+}
+function irisGood(){
+  save.endings.iG=true; save.gallery.i=true; saveGame();
+  scene("iris_end.jpg",Iris,"“…Don’t leave.”",`<button onclick="start()">Good Ending</button>`);
+}
+function irisBad(){
+  save.endings.iB=true; saveGame();
+  scene("iris_leave.jpg",Iris,"“…I knew it.”",`<button onclick="start()">Bad Ending</button>`);
+}
+
+/* =====================================================
+   🌿 NOOR ROUTE — 10+ SCENES
+===================================================== */
+
+function noor1(){
+  affection.noor++; jealousy("noor");
+  scene("noor1.jpg",Noor,"“…You came.”",`<button onclick="noor2()">Sit with her</button>`);
+}
+function noor2(){
+  scene("noor2.jpg",Noor,"She fidgets nervously.",`<button onclick="noor3()">Wait</button>`);
+}
+function noor3(){
+  affection.noor++;
+  scene("noor3.jpg",Noor,"“I don’t like being noticed.”",`<button onclick="noor4()">Reassure</button>`);
+}
+function noor4(){
+  scene("noor4.jpg",Noor,"She glances up.",`
+    <button onclick="noor5()">Smile</button>
+    <button onclick="noorBad()">Look away</button>
+  `);
+}
+function noor5(){
+  affection.noor++;
+  scene("noor5.jpg",Noor,"“…Thank you.”",`<button onclick="noor6()">Stay</button>`);
+}
+function noor6(){
+  scene("noor6.jpg",Noor,"“I’m scared of losing people.”",`<button onclick="noor7()">Listen</button>`);
+}
+function noor7(){
+  affection.noor++;
+  scene("noor7.jpg",Noor,"Her voice trembles.",`<button onclick="noor8()">Hold her hand</button>`);
+}
+function noor8(){
+  scene("noor8.jpg",Noor,"She squeezes back.",`
+    <button onclick="noorGood()">Promise</button>
+    <button onclick="noorBad()">Say nothing</button>
+  `);
+}
+function noorGood(){
+  save.endings.nG=true; save.gallery.n=true; saveGame();
+  scene("noor_end.jpg",Noor,"She finally relaxes.",`<button onclick="start()">Good Ending</button>`);
+}
+function noorBad(){
+  save.endings.nB=true; saveGame();
+  scene("noor_leave.jpg",Noor,"“…I understand.”",`<button onclick="start()">Bad Ending</button>`);
+}
+
+/* ================= TRUE END ================= */
+function trueEnd(){
+  scene("true.jpg",null,
+    "🌟 TRUE ENDING 🌟<br>You faced every emotion — and accepted them all.",
+    `<button onclick="start()">Menu</button>`
+  );
+}
+
+/* ================= START ================= */
+start();
+</script>
+</body>
+</html>
